@@ -2,111 +2,182 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Ads Studio</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101322;color:white;font-family:Arial,sans-serif;padding:20px}
-header{text-align:center;padding:20px}
-h1{color:#8c7bff}
-.card{background:#1c2238;padding:20px;border-radius:16px;margin:15px 0}
-label{display:block;margin:14px 0 7px}
-input,textarea,select{width:100%;padding:13px;border:0;border-radius:9px;background:#303750;color:white}
-button{width:100%;padding:14px;background:#7865ff;color:white;border:0;border-radius:9px;font-weight:bold;margin-top:15px}
-#preview{max-width:100%;margin-top:12px;border-radius:10px}
-#result{white-space:pre-wrap;line-height:1.6}
+body{margin:0;padding:18px;background:#101322;color:white;font-family:Arial}
+header{text-align:center;padding:18px}
+h1{color:#9385ff}
+.card{background:#202842;padding:17px;border-radius:14px;margin:15px 0}
+input,textarea,select{width:100%;padding:12px;margin:9px 0 15px;border:0;border-radius:8px;background:#303b55;color:white}
+button{width:100%;padding:14px;margin:8px 0;background:#7966ff;color:white;border:0;border-radius:9px;font-weight:bold}
+canvas{width:100%;background:#111;border-radius:10px}
+label{font-weight:bold}
 </style>
 </head>
 <body>
+
 <header>
 <h1>AI ADS STUDIO</h1>
-<p>Create Your Own Advertisement</p>
+<p>Free Product Advertisement Maker</p>
 </header>
 
 <div class="card">
-<h3>Create Advertisement</h3>
-
-<label>Product Name</label>
-<input id="product" placeholder="Enter product name">
-
-<label>Video Type</label>
-<select id="mode">
-<option>Text to Video</option>
-<option>Image to Video</option>
-<option>AI Product Advertisement</option>
-</select>
-
-<label>Upload Product Image</label>
+<h3>1. Upload Product Photo</h3>
 <input type="file" id="photo" accept="image/*">
-<img id="preview" hidden>
+<label>Product Name</label>
+<input id="name" placeholder="Enter product name">
 
-<label>Video Ratio</label>
+<label>Advertisement Text</label>
+<textarea id="description" placeholder="Enter your offer or product details"></textarea>
+
+<label>Video Format</label>
 <select id="ratio">
-<option>9:16 Portrait</option>
-<option>16:9 Landscape</option>
-<option>1:1 Square</option>
+<option value="9:16">9:16 Reels</option>
+<option value="16:9">16:9 YouTube</option>
+<option value="1:1">1:1 Square</option>
 </select>
 
-<label>Video Quality</label>
-<select id="quality">
-<option>720p HD</option>
-<option>1080p Full HD</option>
+<label>Resolution</label>
+<select id="resolution">
+<option value="720">720p HD</option>
+<option value="1080">1080p Full HD</option>
 </select>
 
-<label>Describe Your Advertisement</label>
-<textarea id="description" rows="4"
-placeholder="Describe your product and video idea..."></textarea>
-
-<button onclick="createAd()">Create Ad Prompt</button>
+<button onclick="startVideo()">Create Advertisement Video</button>
 </div>
 
 <div class="card">
-<h3>Your Advertisement Prompt</h3>
-<p id="result">Your generated prompt will appear here.</p>
-<button onclick="copyPrompt()">Copy Prompt</button>
+<h3>2. Video Preview</h3>
+<canvas id="screen" width="720" height="1280"></canvas>
+<button onclick="downloadVideo()">Download Video</button>
+<p id="status">Upload a photo to start.</p>
 </div>
 
 <script>
-const photo=document.getElementById('photo');
-photo.addEventListener('change',function(){
-const file=this.files[0];
+let img=new Image();
+let videoBlob=null;
+let recorder=null;
+let chunks=[];
+let stream=null;
+let animation=null;
+
+const canvas=document.getElementById('screen');
+const ctx=canvas.getContext('2d');
+
+document.getElementById('photo').onchange=e=>{
+const file=e.target.files[0];
 if(file){
-const preview=document.getElementById('preview');
-preview.src=URL.createObjectURL(file);
-preview.hidden=false;
+img.src=URL.createObjectURL(file);
+img.onload=()=>{
+drawFrame(0);
+};
 }
-});
+};
 
-function createAd(){
-const product=document.getElementById('product').value;
-const mode=document.getElementById('mode').value;
-const ratio=document.getElementById('ratio').value;
-const quality=document.getElementById('quality').value;
-const description=document.getElementById('description').value;
+function drawFrame(t){
+let name=document.getElementById('name').value||'NEW PRODUCT';
+let desc=document.getElementById('description').value||'Discover something amazing!';
 
-if(!product){
-alert('Please enter product name');
+let w=canvas.width,h=canvas.height;
+ctx.fillStyle='#101322';
+ctx.fillRect(0,0,w,h);
+
+if(img.complete&&img.naturalWidth){
+let scale=Math.max(w/img.width,h/img.height);
+let iw=img.width*scale,ih=img.height*scale;
+let zoom=1+0.04*Math.sin(t/900);
+iw*=zoom;ih*=zoom;
+ctx.drawImage(img,(w-iw)/2,(h-ih)/2,iw,ih);
+}
+
+ctx.fillStyle='rgba(0,0,0,0.65)';
+ctx.fillRect(0,h*.68,w,h*.32);
+
+ctx.fillStyle='white';
+ctx.textAlign='center';
+ctx.font='bold 52px Arial';
+ctx.fillText(name.toUpperCase().slice(0,24),w/2,h*.79);
+
+ctx.font='30px Arial';
+ctx.fillText(desc.slice(0,38),w/2,h*.86);
+ctx.font='bold 27px Arial';
+ctx.fillStyle='#a99aff';
+ctx.fillText('AI ADS STUDIO',w/2,h*.95);
+}
+
+async function startVideo(){
+if(!img.src){
+alert('Please upload product photo');
+return;
+}
+if(!canvas.captureStream||!window.MediaRecorder){
+alert('Video recording is not supported in this browser.');
 return;
 }
 
-document.getElementById('result').textContent=
-`Create a professional cinematic advertisement for ${product}.
+let res=Number(document.getElementById('resolution').value);
+let ratio=document.getElementById('ratio').value;
 
-Video Type: ${mode}
-Video Ratio: ${ratio}
-Quality: ${quality}
-Creative Idea: ${description}
-
-Use premium lighting, smooth camera movements,
-professional product shots and engaging visuals.
-Make it suitable for social media advertising.`;
+if(ratio==='9:16'){
+canvas.width=res===1080?1080:720;
+canvas.height=res===1080?1920:1280;
+}else if(ratio==='16:9'){
+canvas.width=res===1080?1920:1280;
+canvas.height=res===1080?1080:720;
+}else{
+canvas.width=res===1080?1080:720;
+canvas.height=canvas.width;
 }
 
-function copyPrompt(){
-const text=document.getElementById('result').textContent;
-navigator.clipboard.writeText(text)
-.then(()=>alert('Prompt copied!'))
-.catch(()=>alert('Please select and copy the prompt manually.'));
+chunks=[];
+let start=Date.now();
+stream=canvas.captureStream(30);
+
+let type=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+?'video/webm;codecs=vp9':'video/webm';
+
+recorder=new MediaRecorder(stream,{mimeType:type});
+
+recorder.ondataavailable=e=>{
+if(e.data.size)chunks.push(e.data);
+};
+
+recorder.onstop=()=>{
+videoBlob=new Blob(chunks,{type:'video/webm'});
+stream.getTracks().forEach(t=>t.stop());
+document.getElementById('status').textContent=
+'Your advertisement video is ready!';
+};
+
+recorder.start();
+document.getElementById('status').textContent='Creating video...';
+
+function frame(){
+let elapsed=Date.now()-start;
+drawFrame(elapsed);
+if(elapsed<10000){
+animation=requestAnimationFrame(frame);
+}else{
+cancelAnimationFrame(animation);
+recorder.stop();
+}
+}
+frame();
+}
+
+function downloadVideo(){
+if(!videoBlob){
+alert('Create video first');
+return;
+}
+let url=URL.createObjectURL(videoBlob);
+let a=document.createElement('a');
+a.href=url;
+a.download='AI-Ads-Studio.webm';
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 </script>
 </body>
